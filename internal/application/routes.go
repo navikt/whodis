@@ -65,9 +65,10 @@ func (a *App) loadNaisRoutes(router chi.Router) {
 
 func (a *App) loadBusinessRoutes(router chi.Router) {
 	repoHandler := handler.Repository{
-		GitHubClient: a.ghClient,
-		NaisClient:   a.nais,
-		Tracer:       a.tracer,
+		GitHubClient:     a.ghClient,
+		NaisClient:       a.nais,
+		Tracer:           a.tracer,
+		TeamkatalogenURL: a.teamkatalogenURL,
 	}
 	naisApiHandler := handler.NaisApi{
 		NaisClient:   a.nais,

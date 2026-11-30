@@ -16,14 +16,13 @@ import (
 
 var ErrTeamNotFound = errors.New("team not found")
 
-var naisApiBaseUrl = "https://console.nav.cloud.nais.io/graphql"
-
 type Api struct {
 	apiKeyLocation string
+	apiURL         string
 }
 
-func New(apiKeyLocation string) *Api {
-	return &Api{apiKeyLocation}
+func New(apiKeyLocation, apiURL string) *Api {
+	return &Api{apiKeyLocation: apiKeyLocation, apiURL: apiURL}
 }
 
 func (api *Api) DetailsFor(teamSlug string, ctx context.Context) (*TeamDetails, error) {
@@ -34,7 +33,7 @@ func (api *Api) DetailsFor(teamSlug string, ctx context.Context) (*TeamDetails, 
 	if err != nil {
 		return nil, err
 	}
-	resp, err := httpsupport.MakeGqlQuery[teamQueryResponse](naisApiBaseUrl, token, query)
+	resp, err := httpsupport.MakeGqlQuery[teamQueryResponse](api.apiURL, token, query)
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +68,7 @@ func (api *Api) TeamsForRepository(repository string, ctx context.Context) ([]st
 		// MakeGqlQuery expects quotes escaped for its JSON request body.
 		query = strconv.Quote(query)
 		query = query[1 : len(query)-1]
-		resp, err := httpsupport.MakeGqlQuery[repositoryTeamsResponse](naisApiBaseUrl, token, query)
+		resp, err := httpsupport.MakeGqlQuery[repositoryTeamsResponse](api.apiURL, token, query)
 		if err != nil {
 			return nil, err
 		}
@@ -136,7 +135,7 @@ func (api *Api) RepositoriesFor(teamSlug string, ctx context.Context) ([]string,
 	var cursor string
 	for {
 		query := buildRepoQuery(teamSlug, cursor)
-		resp, err := httpsupport.MakeGqlQuery[repoQueryResponse](naisApiBaseUrl, token, query)
+		resp, err := httpsupport.MakeGqlQuery[repoQueryResponse](api.apiURL, token, query)
 		if err != nil {
 			var gqlErr *httpsupport.GqlError
 			if errors.As(err, &gqlErr) && strings.Contains(strings.ToLower(gqlErr.Message), "not found") {
