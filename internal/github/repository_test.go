@@ -71,6 +71,7 @@ func TestRepositoryTeamRequests(t *testing.T) {
 	t.Cleanup(func() { http.DefaultTransport = previousTransport })
 
 	client := &Client{
+		apiBaseURI:              "https://api.github.com",
 		installationToken:       "test-token",
 		installationTokenExpiry: time.Now().Add(time.Hour),
 		teamsToSkip:             []string{"ignored-team"},

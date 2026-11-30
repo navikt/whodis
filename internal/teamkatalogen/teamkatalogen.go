@@ -9,9 +9,7 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-var apiBaseURI = "http://team-catalog-backend.org"
-
-func DetailsForUser(email string, ctx context.Context) (*UserDetails, error) {
+func DetailsForUser(email string, ctx context.Context, apiBaseURI string) (*UserDetails, error) {
 	span := trace.SpanFromContext(ctx)
 	defer span.End()
 	resp, err := httpsupport.MakeUnauthenticatedGetRequest(apiBaseURI +

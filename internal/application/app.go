@@ -18,10 +18,11 @@ import (
 )
 
 type App struct {
-	router   http.Handler
-	ghClient *github.Client
-	nais     *nais.Api
-	tracer   trace.Tracer
+	router           http.Handler
+	ghClient         *github.Client
+	nais             *nais.Api
+	tracer           trace.Tracer
+	teamkatalogenURL string
 }
 
 type config struct {
@@ -30,6 +31,9 @@ type config struct {
 	AppInstallationID  string
 	NaisApiKeyLocation string
 	GitHubTeamsToSkip  []string
+	GitHubAPIURL       string
+	NaisAPIURL         string
+	TeamkatalogenURL   string
 }
 
 func New() (*App, error) {
@@ -37,8 +41,8 @@ func New() (*App, error) {
 	if err != nil {
 		return nil, err
 	}
-	gh := github.New(config.AppPrivateKeyPem, config.AppClientID, config.AppInstallationID, config.GitHubTeamsToSkip)
-	naisClient := nais.New(config.NaisApiKeyLocation)
+	gh := github.New(config.AppPrivateKeyPem, config.AppClientID, config.AppInstallationID, config.GitHubTeamsToSkip, config.GitHubAPIURL)
+	naisClient := nais.New(config.NaisApiKeyLocation, config.NaisAPIURL)
 
 	exporter, err := otlptracegrpc.New(context.Background())
 	if err != nil {
@@ -51,9 +55,10 @@ func New() (*App, error) {
 	tracer := provider.Tracer("whodis")
 
 	app := &App{
-		ghClient: gh,
-		nais:     naisClient,
-		tracer:   tracer,
+		ghClient:         gh,
+		nais:             naisClient,
+		tracer:           tracer,
+		teamkatalogenURL: config.TeamkatalogenURL,
 	}
 	app.loadRoutes()
 	return app, nil
@@ -115,10 +120,20 @@ func configFromEnv() (*config, error) {
 		AppClientID:        m["GITHUB_APP_CLIENT_ID"],
 		AppInstallationID:  m["GITHUB_APP_INSTALLATION_ID"],
 		NaisApiKeyLocation: m["NAIS_SERVICE_ACCOUNT_TOKEN_PATH"],
+		GitHubAPIURL:       envOrDefault("GITHUB_API_URL", "https://api.github.com"),
+		NaisAPIURL:         envOrDefault("NAIS_API_URL", "https://console.nav.cloud.nais.io/graphql"),
+		TeamkatalogenURL:   envOrDefault("TEAMKATALOGEN_URL", "http://team-catalog-backend.org"),
 	}
 	gitHubTeamsToSkip := os.Getenv("GITHUB_TEAMS_TO_SKIP")
 	if gitHubTeamsToSkip != "" {
 		conf.GitHubTeamsToSkip = strings.Split(gitHubTeamsToSkip, ",")
 	}
 	return conf, nil
+}
+
+func envOrDefault(name, fallback string) string {
+	if value := os.Getenv(name); value != "" {
+		return strings.TrimRight(value, "/")
+	}
+	return fallback
 }
