@@ -180,7 +180,7 @@ func TestConfiguredUpstreamsServeOwnershipRoutes(t *testing.T) {
 			fmt.Fprint(w, `[{"slug":"owner-team","permission":"admin"}]`)
 		case "/github/orgs/navikt/teams/owner-team/repos":
 			fmt.Fprint(w, `[{"full_name":"navikt/github-only"},{"full_name":"navikt/demo"}]`)
-		case "/nais/query":
+		case "/nais/query/":
 			if r.Header.Get("Authorization") != "Bearer local-nais-token" {
 				t.Error("missing Nais token")
 			}
@@ -218,7 +218,7 @@ func TestConfiguredUpstreamsServeOwnershipRoutes(t *testing.T) {
 	t.Setenv("NAIS_SERVICE_ACCOUNT_TOKEN_PATH", tokenPath)
 	t.Setenv("GITHUB_TEAMS_TO_SKIP", "")
 	t.Setenv("GITHUB_API_URL", upstream.URL+"/github/")
-	t.Setenv("NAIS_API_URL", upstream.URL+"/nais/query")
+	t.Setenv("NAIS_API_URL", upstream.URL+"/nais/query/")
 	t.Setenv("TEAMKATALOGEN_URL", upstream.URL+"/teamkatalogen/")
 
 	app, err := New()
@@ -262,7 +262,7 @@ func TestConfiguredUpstreamsServeOwnershipRoutes(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	for _, path := range []string{"/github", "/github/graphql", "/github/orgs/navikt/members", "/nais/query", "/teamkatalogen/member/membership/byUserEmail"} {
+	for _, path := range []string{"/github", "/github/graphql", "/github/orgs/navikt/members", "/nais/query/", "/teamkatalogen/member/membership/byUserEmail"} {
 		if !seen[path] {
 			t.Errorf("configured upstream was not called: %s", path)
 		}

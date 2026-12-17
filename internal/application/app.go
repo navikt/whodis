@@ -120,9 +120,9 @@ func configFromEnv() (*config, error) {
 		AppClientID:        m["GITHUB_APP_CLIENT_ID"],
 		AppInstallationID:  m["GITHUB_APP_INSTALLATION_ID"],
 		NaisApiKeyLocation: m["NAIS_SERVICE_ACCOUNT_TOKEN_PATH"],
-		GitHubAPIURL:       envOrDefault("GITHUB_API_URL", "https://api.github.com"),
+		GitHubAPIURL:       strings.TrimRight(envOrDefault("GITHUB_API_URL", "https://api.github.com"), "/"),
 		NaisAPIURL:         envOrDefault("NAIS_API_URL", "https://console.nav.cloud.nais.io/graphql"),
-		TeamkatalogenURL:   envOrDefault("TEAMKATALOGEN_URL", "http://team-catalog-backend.org"),
+		TeamkatalogenURL:   strings.TrimRight(envOrDefault("TEAMKATALOGEN_URL", "http://team-catalog-backend.org"), "/"),
 	}
 	gitHubTeamsToSkip := os.Getenv("GITHUB_TEAMS_TO_SKIP")
 	if gitHubTeamsToSkip != "" {
@@ -133,7 +133,7 @@ func configFromEnv() (*config, error) {
 
 func envOrDefault(name, fallback string) string {
 	if value := os.Getenv(name); value != "" {
-		return strings.TrimRight(value, "/")
+		return value
 	}
 	return fallback
 }
