@@ -138,6 +138,25 @@ The existing request log records `error.code` as `route_not_found` for unmatched
 
 ## Development
 
+### Upstream configuration
+
+These optional environment variables override upstream URLs for local integration testing.
+Unset or empty values retain the production defaults. URL prefixes are supported.
+
+| Variable | Default |
+|---|---|
+| `GITHUB_API_URL` | `https://api.github.com` |
+| `NAIS_API_URL` | `https://console.nav.cloud.nais.io/graphql` (complete GraphQL endpoint) |
+| `TEAMKATALOGEN_URL` | `http://team-catalog-backend.org` |
+
+GitHub token exchange, startup checks, and background identity refreshes use `GITHUB_API_URL`
+as well as ownership lookups. Local mocks must implement those endpoints; authentication is
+not bypassed. The existing required variables remain `GITHUB_APP_PRIVATE_KEY` (PEM),
+`GITHUB_APP_CLIENT_ID`, `GITHUB_APP_INSTALLATION_ID`, and `NAIS_SERVICE_ACCOUNT_TOKEN_PATH`.
+
+The [TPT test rig](https://github.com/navikt/tpt/tree/main/local-dev) runs real Whodis with
+mocked upstreams.
+
 **Prerequisites:** Go 1.26+ (or use [mise](https://mise.jdx.dev/) — `mise install` will set up the correct version).
 
 ```sh

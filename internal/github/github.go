@@ -17,21 +17,22 @@ import (
 	"go.opentelemetry.io/otel/trace"
 )
 
-var apiBaseURI = "https://api.github.com"
-
 type Client struct {
+	apiBaseURI              string
 	pkPEM                   string
 	clientId                string
 	installId               string
 	installationToken       string
 	installationTokenExpiry time.Time
+	semiStaticMu            sync.RWMutex
 	orgUsers                map[string]string
 	orgAdmins               []string
 	teamsToSkip             []string
 }
 
-func New(appPrivateKeyPem, appClientId, appInstallationId string, teamsToSkip []string) *Client {
+func New(appPrivateKeyPem, appClientId, appInstallationId string, teamsToSkip []string, apiBaseURI string) *Client {
 	c := &Client{
+		apiBaseURI:  apiBaseURI,
 		pkPEM:       appPrivateKeyPem,
 		clientId:    appClientId,
 		installId:   appInstallationId,
@@ -48,13 +49,15 @@ func (c *Client) Ping() error {
 	if err != nil {
 		return err
 	}
-	if _, err := httpsupport.MakeAuthenticatedGetRequest(apiBaseURI, installationToken); err != nil {
+	if _, err := httpsupport.MakeAuthenticatedGetRequest(c.apiBaseURI, installationToken); err != nil {
 		return err
 	}
 	return nil
 }
 
 func (c *Client) EmailFor(username string) string {
+	c.semiStaticMu.RLock()
+	defer c.semiStaticMu.RUnlock()
 	return c.orgUsers[username]
 }
 
@@ -79,7 +82,7 @@ func (c *Client) AllTeamsFor(repository RepositoryID, ctx context.Context) ([]st
 func (c *Client) allTeamsForRepo(repository RepositoryID, ctx context.Context) (teamResponse, error) {
 	span := trace.SpanFromContext(ctx)
 	defer span.End()
-	uri := apiBaseURI + "/repos/" + repository.String() + "/teams"
+	uri := c.apiBaseURI + "/repos/" + repository.String() + "/teams"
 	installationToken, err := c.retrieveAuthToken()
 	if err != nil {
 		return nil, err
@@ -105,7 +108,7 @@ func (c *Client) ReposForTeam(teamSlug string, ctx context.Context) ([]string, e
 	var repos []string
 	page := 1
 	for {
-		uri := fmt.Sprintf("%s/orgs/navikt/teams/%s/repos?per_page=100&page=%d", apiBaseURI, teamSlug, page)
+		uri := fmt.Sprintf("%s/orgs/navikt/teams/%s/repos?per_page=100&page=%d", c.apiBaseURI, teamSlug, page)
 		respBody, err := httpsupport.MakeAuthenticatedGetRequest(uri, installationToken)
 		if err != nil {
 			return nil, err
@@ -134,20 +137,21 @@ type NaisDeployment struct {
 }
 
 func (c *Client) SemiStaticDataIsLoaded() bool {
+	c.semiStaticMu.RLock()
+	defer c.semiStaticMu.RUnlock()
 	return len(c.orgUsers) > 0 && len(c.orgAdmins) > 0
 }
 
 func (c *Client) syncSemiStaticDataPeriodically() {
-	mutex := sync.Mutex{}
-	c.loadOrgUsers(&mutex)
-	c.loadOrgAdmins(&mutex)
+	c.loadOrgUsers()
+	c.loadOrgAdmins()
 	for range time.Tick(time.Hour * 12) {
-		c.loadOrgUsers(&mutex)
-		c.loadOrgAdmins(&mutex)
+		c.loadOrgUsers()
+		c.loadOrgAdmins()
 	}
 }
 
-func (c *Client) loadOrgUsers(mutex *sync.Mutex) {
+func (c *Client) loadOrgUsers() {
 	installationToken, err := c.retrieveAuthToken()
 	if err != nil {
 		slog.Error("error loading all users", slog.Any("error", err))
@@ -168,19 +172,19 @@ func (c *Client) loadOrgUsers(mutex *sync.Mutex) {
 		endCursor = page.Data.Organization.SamlIdentityProvider.ExternalIdentities.PageInfo.EndCursor
 	}
 
-	mutex.Lock()
+	c.semiStaticMu.Lock()
 	c.orgUsers = m
-	mutex.Unlock()
-	slog.Info("Loaded users from GitHub", slog.Int("ghUsers", len(c.orgUsers)))
+	c.semiStaticMu.Unlock()
+	slog.Info("Loaded users from GitHub", slog.Int("ghUsers", len(m)))
 }
 
-func (c *Client) loadOrgAdmins(mutex *sync.Mutex) {
+func (c *Client) loadOrgAdmins() {
 	installationToken, err := c.retrieveAuthToken()
 	if err != nil {
 		slog.Error("Error retrieving auth token", slog.Any("error", err))
 		return
 	}
-	httpResponse, err := httpsupport.MakeAuthenticatedGetRequest(apiBaseURI+"/orgs/navikt/members?role=admin", installationToken)
+	httpResponse, err := httpsupport.MakeAuthenticatedGetRequest(c.apiBaseURI+"/orgs/navikt/members?role=admin", installationToken)
 	if err != nil {
 		slog.Error("Error loading org admins", slog.Any("error", err))
 		return
@@ -194,16 +198,16 @@ func (c *Client) loadOrgAdmins(mutex *sync.Mutex) {
 	for _, user := range admins {
 		usernames = append(usernames, user.Login)
 	}
-	mutex.Lock()
+	c.semiStaticMu.Lock()
 	c.orgAdmins = usernames
-	mutex.Unlock()
-	slog.Info("Loaded org admins\n", slog.Int("count", len(c.orgAdmins)))
+	c.semiStaticMu.Unlock()
+	slog.Info("Loaded org admins\n", slog.Int("count", len(usernames)))
 }
 
 func (c *Client) queryForUsersPage(authToken string, prPage int, endCursor string) (*samlUsersResponse, error) {
 	query := strings.Replace(samlUsersQuery, "$FIRST", strconv.Itoa(prPage), 1)
 	query = strings.Replace(query, "$AFTER", endCursor, 1)
-	page, err := httpsupport.MakeGqlQuery[samlUsersResponse](apiBaseURI+"/graphql", authToken, query)
+	page, err := httpsupport.MakeGqlQuery[samlUsersResponse](c.apiBaseURI+"/graphql", authToken, query)
 	if err != nil {
 		return new(samlUsersResponse), err
 	}
@@ -219,7 +223,7 @@ func (c *Client) retrieveAuthToken() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	resp, err := httpsupport.MakePostRequest(apiBaseURI+"/app/installations/"+c.installId+"/access_tokens", exchangeToken, nil)
+	resp, err := httpsupport.MakePostRequest(c.apiBaseURI+"/app/installations/"+c.installId+"/access_tokens", exchangeToken, nil)
 	if err != nil {
 		return "", err
 	}

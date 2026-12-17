@@ -21,9 +21,10 @@ import (
 )
 
 type Repository struct {
-	GitHubClient repositoryGitHubClient
-	NaisClient   repositoryNaisClient
-	Tracer       trace.Tracer
+	GitHubClient     repositoryGitHubClient
+	NaisClient       repositoryNaisClient
+	Tracer           trace.Tracer
+	TeamkatalogenURL string
 }
 
 type repositoryGitHubClient interface {
@@ -213,7 +214,7 @@ func (repo *Repository) allSlackChannelsForAllRepoAdminPeople(ctx context.Contex
 	var mu sync.Mutex
 	for _, admin := range repoAdmins {
 		eg.Go(func() error {
-			teamkatalogenReponse, err := teamkatalogen.DetailsForUser(repo.GitHubClient.EmailFor(admin), ctx)
+			teamkatalogenReponse, err := teamkatalogen.DetailsForUser(repo.GitHubClient.EmailFor(admin), ctx, repo.TeamkatalogenURL)
 			if err != nil {
 				return err
 			}

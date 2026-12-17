@@ -125,7 +125,7 @@ func TestTeamsForRepository(t *testing.T) {
 			if err := os.WriteFile(tokenPath, []byte("test-token"), 0600); err != nil {
 				t.Fatal(err)
 			}
-			got, err := New(tokenPath).TeamsForRepository("navikt/dp-meldekort", context.Background())
+			got, err := New(tokenPath, "https://console.nav.cloud.nais.io/graphql").TeamsForRepository("navikt/dp-meldekort", context.Background())
 			if (err != nil) != tt.wantErr {
 				t.Fatalf("unexpected error: %v", err)
 			}
@@ -141,7 +141,7 @@ func TestTeamsForRepository(t *testing.T) {
 
 func TestTeamsForRepositoryFailures(t *testing.T) {
 	t.Run("missing token", func(t *testing.T) {
-		_, err := New(filepath.Join(t.TempDir(), "missing")).TeamsForRepository("navikt/dp-meldekort", context.Background())
+		_, err := New(filepath.Join(t.TempDir(), "missing"), "https://console.nav.cloud.nais.io/graphql").TeamsForRepository("navikt/dp-meldekort", context.Background())
 		if !errors.Is(err, os.ErrNotExist) {
 			t.Fatalf("expected missing token error, got %v", err)
 		}
@@ -155,7 +155,7 @@ func TestTeamsForRepositoryFailures(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		_, err := New(tokenPath).TeamsForRepository("navikt/dp-meldekort", context.Background())
+		_, err := New(tokenPath, "https://console.nav.cloud.nais.io/graphql").TeamsForRepository("navikt/dp-meldekort", context.Background())
 		var httpErr *httpsupport.HttpError
 		if !errors.As(err, &httpErr) || httpErr.Code != http.StatusForbidden {
 			t.Fatalf("expected forbidden error, got %v", err)
